@@ -1,7 +1,8 @@
 """FastAPI application entrypoint with middleware, security headers, and exception handlers."""
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,6 +12,19 @@ from app.core.config import get_settings
 from app.core.errors import register_exception_handlers, request_id_ctx
 from app.core.logging import configure_logging
 from app.core.rate_limit import enforce_rate_limit
+from app.db import models as _models  # noqa: F401
+from app.db.base import Base
+from app.db.session import get_engine
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    settings = get_settings()
+    if settings.auto_create_tables:
+        engine = get_engine()
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    yield
 
 
 def create_app() -> FastAPI:
@@ -24,6 +38,7 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=_lifespan,
         dependencies=[Depends(enforce_rate_limit)],
     )
 

@@ -197,6 +197,25 @@ class Chunk(Base):
     document: Mapped["Document"] = relationship(back_populates="chunks")
 
 
+class ChunkVector(Base):
+    __tablename__ = "chunk_vectors"
+    __table_args__ = (Index("ix_chunk_vectors_ws_doc", "workspace_id", "document_id"),)
+
+    chunk_id: Mapped[str] = mapped_column(
+        UUIDColumn, ForeignKey("chunks.id", ondelete="CASCADE"), primary_key=True
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDColumn, ForeignKey("workspaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    document_id: Mapped[str] = mapped_column(
+        UUIDColumn, ForeignKey("documents.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    page_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    dense_vector: Mapped[list[float]] = mapped_column(JSONType, nullable=False)
+    tokens: Mapped[list[str]] = mapped_column(JSONType, default=list, nullable=False)
+
+
 class IngestionJob(Base):
     __tablename__ = "ingestion_jobs"
     __table_args__ = (

@@ -7,12 +7,17 @@ import math
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
-
-import faiss
-import numpy as np
+from typing import Any
 
 from app.providers.vector.base import AccessScope, VectorRecord, VectorSearchHit
 from app.providers.vector.bm25_sparse import reciprocal_rank_fusion
+
+
+def _import_faiss_numpy() -> tuple[Any, Any]:
+    import faiss
+    import numpy as np
+
+    return faiss, np
 
 
 @dataclass(slots=True)
@@ -32,7 +37,8 @@ def _chunk_id_to_int64(chunk_id: str) -> int:
     return val or 1
 
 
-def _normalize_rows(arr: np.ndarray) -> np.ndarray:
+def _normalize_rows(arr: Any) -> Any:
+    _, np = _import_faiss_numpy()
     norms = np.linalg.norm(arr, axis=1, keepdims=True)
     norms = np.where(norms == 0.0, 1.0, norms)
     return arr / norms
@@ -48,13 +54,14 @@ class FAISSVectorStore:
         self.meta_path = self.root / "chunks_meta.json"
         self._lock = asyncio.Lock()
         self._dimension: int | None = None
-        self._index: faiss.IndexIDMap2 | None = None
+        self._index: Any = None
         self._records: dict[int, _FaissChunkMeta] = {}
         self._loaded_mtime_ns: int = 0
         self._load_sync()
 
     def _load_sync(self) -> None:
         if self.index_path.exists() and self.meta_path.exists():
+            faiss, _ = _import_faiss_numpy()
             loaded_index = faiss.read_index(str(self.index_path))
             self._index = loaded_index
             self._dimension = int(loaded_index.d)
@@ -71,6 +78,7 @@ class FAISSVectorStore:
                 self._load_sync()
 
     def _persist_sync(self) -> None:
+        faiss, _ = _import_faiss_numpy()
         if self._index is not None:
             faiss.write_index(self._index, str(self.index_path))
         serialized = [asdict(meta) for meta in self._records.values()]
@@ -78,6 +86,7 @@ class FAISSVectorStore:
         self._loaded_mtime_ns = self.meta_path.stat().st_mtime_ns
 
     async def ensure_collection(self, dimension: int) -> None:
+        faiss, _ = _import_faiss_numpy()
         async with self._lock:
             if self._index is None or self._dimension != dimension:
                 base = faiss.IndexFlatIP(dimension)
@@ -89,6 +98,7 @@ class FAISSVectorStore:
     async def upsert_chunks(self, records: list[VectorRecord]) -> None:
         if not records:
             return
+        faiss, np = _import_faiss_numpy()
         dim = len(records[0].dense_vector)
         async with self._lock:
             self._reload_if_stale_sync()
@@ -190,6 +200,7 @@ class FAISSVectorStore:
                 return []
 
             allowed_int_ids = [meta.int_id for meta in allowed_metas]
+            faiss, np = _import_faiss_numpy()
             id_selector = faiss.IDSelectorBatch(np.array(allowed_int_ids, dtype="int64"))
             search_params = faiss.SearchParameters(sel=id_selector)
 
@@ -248,6 +259,7 @@ class FAISSVectorStore:
             if not to_remove:
                 return
             if self._index is not None:
+                _, np = _import_faiss_numpy()
                 self._index.remove_ids(np.array(to_remove, dtype="int64"))
             for iid in to_remove:
                 self._records.pop(iid, None)

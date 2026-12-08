@@ -36,12 +36,15 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/knowledge_db"
+    postgres_url: str | None = None
     database_pool_size: int = 10
     database_max_overflow: int = 20
+    auto_create_tables: bool = False
 
     # Object storage
-    storage_backend: Literal["local", "s3"] = "local"
+    storage_backend: Literal["local", "s3", "vercel_blob"] = "local"
     local_storage_dir: str = "./data/uploads"
+    blob_read_write_token: str | None = None
     s3_bucket: str = "knowledge-documents"
     s3_endpoint_url: str | None = None
     s3_access_key: str | None = None
@@ -49,7 +52,7 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
 
     # Vector Store
-    vector_store_backend: Literal["qdrant", "faiss"] = "qdrant"
+    vector_store_backend: Literal["qdrant", "faiss", "postgres"] = "qdrant"
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str | None = None
     qdrant_collection: str = "knowledge_chunks"
@@ -82,12 +85,22 @@ class Settings(BaseSettings):
     enable_hybrid_search: bool = True
 
     # Ingestion & Chunking
+    inline_ingestion: bool = False
     max_upload_size_mb: int = 25
     chunk_target_tokens: int = 500
     chunk_overlap_tokens: int = 80
     libreoffice_bin: str = "soffice"
     worker_poll_interval_seconds: float = 2.0
     worker_max_attempts: int = 3
+
+    @property
+    def effective_database_url(self) -> str:
+        default_url = "postgresql+asyncpg://postgres:postgres@localhost:5432/knowledge_db"
+        if self.database_url != default_url:
+            return self.database_url
+        if self.postgres_url:
+            return self.postgres_url
+        return self.database_url
 
     @field_validator("cors_origins", mode="before")
     @classmethod

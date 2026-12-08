@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, provide_storage, provide_vector_store
+from app.api.deps import get_current_user, provide_embedder, provide_storage, provide_vector_store
+from app.core.config import get_settings
 from app.db.models import User
 from app.db.session import get_db_session
 from app.providers.storage.base import ObjectStorage
@@ -35,7 +36,14 @@ async def upload_document(
 ) -> DocumentResponse:
     raw_bytes = await file.read()
     parsed_grants = [uid.strip() for uid in granted_user_ids.split(",") if uid.strip()]
-    service = DocumentService(session, storage=storage, vector_store=vector_store)
+    settings = get_settings()
+    embedder = provide_embedder() if settings.inline_ingestion else None
+    service = DocumentService(
+        session,
+        storage=storage,
+        vector_store=vector_store,
+        embedder=embedder,
+    )
     return await service.upload_document(
         workspace_id=workspace_id,
         user_id=current_user.id,

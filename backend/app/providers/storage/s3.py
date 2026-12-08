@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ExternalServiceError, NotFoundError
 from app.providers.storage.base import ObjectStorage
 from app.providers.storage.local import LocalObjectStorage
+from app.providers.storage.vercel_blob import VercelBlobObjectStorage
 
 
 class S3ObjectStorage:
@@ -85,6 +86,8 @@ class S3ObjectStorage:
 def get_object_storage() -> ObjectStorage:
     """Instantiate configured object storage adapter."""
     settings: Settings = get_settings()
+    if settings.storage_backend == "vercel_blob":
+        return VercelBlobObjectStorage(settings.blob_read_write_token)
     if settings.storage_backend == "s3":
         return S3ObjectStorage(
             bucket=settings.s3_bucket,

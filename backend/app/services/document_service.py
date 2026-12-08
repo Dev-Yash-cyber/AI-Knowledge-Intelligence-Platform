@@ -8,6 +8,7 @@ from app.core.config import get_settings
 from app.core.errors import ForbiddenError, NotFoundError
 from app.db.base import new_uuid
 from app.db.models import Document
+from app.providers.embeddings.base import Embedder
 from app.providers.storage.base import ObjectStorage
 from app.providers.vector.base import VectorStore
 from app.repositories.chunk_repo import ChunkRepository
@@ -54,10 +55,12 @@ class DocumentService:
         *,
         storage: ObjectStorage,
         vector_store: VectorStore,
+        embedder: Embedder | None = None,
     ) -> None:
         self.session = session
         self.storage = storage
         self.vector_store = vector_store
+        self.embedder = embedder
         self.settings = get_settings()
         self.access = AccessService(session)
         self.doc_repo = DocumentRepository(session)
@@ -106,7 +109,7 @@ class DocumentService:
                     doc, "restricted", sorted(target_users), granted_by=user_id
                 )
 
-            await self.job_repo.enqueue(
+            job = await self.job_repo.enqueue(
                 document_id=doc.id,
                 workspace_id=workspace_id,
                 max_attempts=self.settings.worker_max_attempts,
@@ -122,6 +125,20 @@ class DocumentService:
         except Exception:
             await self.storage.delete(storage_key)
             raise
+
+        if self.settings.inline_ingestion and self.embedder is not None:
+            from app.services.ingestion_service import IngestionService
+
+            ingestion = IngestionService(
+                self.session,
+                storage=self.storage,
+                embedder=self.embedder,
+                vector_store=self.vector_store,
+            )
+            await ingestion.execute_job(job)
+            refreshed = await self.doc_repo.get_by_id(doc.id)
+            if refreshed is not None:
+                doc = refreshed
 
         return to_document_response(doc)
 
