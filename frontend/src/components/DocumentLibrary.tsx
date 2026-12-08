@@ -91,6 +91,16 @@ export function DocumentLibrary({
     }
   }
 
+  async function handleReprocess(docId: string) {
+    setError(null);
+    try {
+      const updated = await api.reprocessDocument(workspaceId, docId);
+      setDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Reprocess failed.");
+    }
+  }
+
   function statusBadge(doc: DocumentResponse) {
     if (doc.status === "ready") {
       return (
@@ -236,6 +246,15 @@ export function DocumentLibrary({
                       className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
                     >
                       <Eye className="h-3.5 w-3.5" /> View Pages
+                    </button>
+                  )}
+                  {canManage && (doc.status === "queued" || doc.status === "failed") && (
+                    <button
+                      type="button"
+                      onClick={() => void handleReprocess(doc.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-100 dark:border-brand-700 dark:bg-brand-700/20 dark:text-blue-300"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" /> Process Now
                     </button>
                   )}
                   {canManage && (

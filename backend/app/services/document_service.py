@@ -135,7 +135,7 @@ class DocumentService:
                 embedder=self.embedder,
                 vector_store=self.vector_store,
             )
-            await ingestion.execute_job(job)
+            await ingestion.execute_job(job, inline=True)
             refreshed = await self.doc_repo.get_by_id(doc.id)
             if refreshed is not None:
                 doc = refreshed
@@ -259,3 +259,40 @@ class DocumentService:
         await self.doc_repo.delete_document(doc)
         await self.session.commit()
         await self.storage.delete(storage_key)
+
+    async def reprocess_document(
+        self, *, workspace_id: str, document_id: str, user_id: str
+    ) -> DocumentResponse:
+        ctx = await self.access.require_member(workspace_id, user_id)
+        doc = await self.doc_repo.get_accessible_document(workspace_id, document_id, user_id)
+        if doc is None:
+            raise NotFoundError("Document not found.")
+        if doc.uploaded_by != user_id and ctx.role not in {"owner", "admin"}:
+            raise ForbiddenError(
+                "Only document owners or workspace admins can reprocess documents."
+            )
+
+        doc.status = "queued"
+        doc.failure_reason = None
+        job = await self.job_repo.enqueue(
+            document_id=doc.id,
+            workspace_id=workspace_id,
+            max_attempts=self.settings.worker_max_attempts,
+        )
+        await self.session.commit()
+
+        if self.settings.inline_ingestion and self.embedder is not None:
+            from app.services.ingestion_service import IngestionService
+
+            ingestion = IngestionService(
+                self.session,
+                storage=self.storage,
+                embedder=self.embedder,
+                vector_store=self.vector_store,
+            )
+            await ingestion.execute_job(job, inline=True)
+            refreshed = await self.doc_repo.get_by_id(doc.id)
+            if refreshed is not None:
+                doc = refreshed
+
+        return to_document_response(doc)

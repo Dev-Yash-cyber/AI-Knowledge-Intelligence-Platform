@@ -248,6 +248,13 @@ export const api = {
     });
   },
 
+  reprocessDocument(workspaceId: string, documentId: string): Promise<DocumentResponse> {
+    return request<DocumentResponse>(
+      `/workspaces/${workspaceId}/documents/${documentId}/reprocess`,
+      { method: "POST" }
+    );
+  },
+
   getDocumentPage(
     workspaceId: string,
     documentId: string,

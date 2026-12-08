@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.api.deps import (
@@ -51,6 +52,13 @@ async def db_session_factory(
 ) -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
     db_url = f"sqlite+aiosqlite:///{(test_env / 'test.db').as_posix()}"
     engine = create_async_engine(db_url, echo=False)
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _fk_on(dbapi_conn: object, _record: object) -> None:
+        cur = dbapi_conn.cursor()  # type: ignore[attr-defined]
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 

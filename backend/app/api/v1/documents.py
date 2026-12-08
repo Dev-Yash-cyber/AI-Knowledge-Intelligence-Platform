@@ -145,6 +145,25 @@ async def update_document_permissions(
     )
 
 
+@router.post("/{document_id}/reprocess", response_model=DocumentResponse)
+async def reprocess_document(
+    workspace_id: str,
+    document_id: str,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    storage: ObjectStorage = Depends(provide_storage),
+    vector_store: VectorStore = Depends(provide_vector_store),
+) -> DocumentResponse:
+    settings = get_settings()
+    embedder = provide_embedder() if settings.inline_ingestion else None
+    service = DocumentService(
+        session, storage=storage, vector_store=vector_store, embedder=embedder
+    )
+    return await service.reprocess_document(
+        workspace_id=workspace_id, document_id=document_id, user_id=current_user.id
+    )
+
+
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(
     workspace_id: str,

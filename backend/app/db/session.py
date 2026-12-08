@@ -63,6 +63,7 @@ def get_engine() -> AsyncEngine:
             @event.listens_for(_engine.sync_engine, "connect")
             def _set_sqlite_pragmas(dbapi_conn: object, _record: object) -> None:
                 cursor = dbapi_conn.cursor()  # type: ignore[attr-defined]
+                cursor.execute("PRAGMA foreign_keys=ON")
                 cursor.execute("PRAGMA journal_mode=WAL")
                 cursor.execute("PRAGMA busy_timeout=5000")
                 cursor.close()

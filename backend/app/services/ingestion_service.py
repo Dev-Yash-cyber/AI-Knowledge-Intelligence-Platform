@@ -49,8 +49,10 @@ class IngestionService:
         await self.execute_job(job)
         return True
 
-    async def execute_job(self, job: IngestionJob) -> None:
+    async def execute_job(self, job: IngestionJob, *, inline: bool = False) -> None:
         """Execute ingestion idempotently for a claimed job."""
+        if inline and job.attempts == 0:
+            job.attempts = 1
         doc = await self.doc_repo.get_by_id(job.document_id)
         if doc is None:
             await self.job_repo.mark_failed(job, "Document no longer exists.", retryable=False)
@@ -116,6 +118,8 @@ class IngestionService:
                 )
 
             await self.chunk_repo.replace_document_chunks(doc.id, db_chunks)
+            # Commit chunks first so separate-session vector stores satisfy FK constraints
+            await self.session.commit()
             await self.vector_store.upsert_chunks(vec_records)
             await self.job_repo.mark_succeeded(
                 job,
@@ -135,7 +139,7 @@ class IngestionService:
                 extra={"extra_data": {"document_id": doc.id, "reason": str(exc)}},
             )
         except Exception as exc:
-            await self.job_repo.mark_failed(job, str(exc), retryable=True)
+            await self.job_repo.mark_failed(job, str(exc), retryable=not inline)
             await self.session.commit()
             logger.error(
                 "Document ingestion attempt failed",
