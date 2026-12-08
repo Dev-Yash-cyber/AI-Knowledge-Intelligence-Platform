@@ -16,6 +16,7 @@ from app.core.config import get_settings
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
+_tables_ensured: bool = False
 
 
 def normalize_async_database_url(raw_url: str) -> tuple[str, dict[str, Any]]:
@@ -82,13 +83,36 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
 
 def reset_db_engine() -> None:
     """Reset cached engine/sessionmaker (used in tests when overriding settings)."""
-    global _engine, _session_factory
+    global _engine, _session_factory, _tables_ensured
     _engine = None
     _session_factory = None
+    _tables_ensured = False
+
+
+async def ensure_tables_created() -> None:
+    """Idempotently create database tables when AUTO_CREATE_TABLES=true."""
+    global _tables_ensured
+    if _tables_ensured:
+        return
+    settings = get_settings()
+    if not settings.auto_create_tables:
+        _tables_ensured = True
+        return
+    from app.db import models as _models  # noqa: F401
+    from app.db.base import Base
+
+    engine = get_engine()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    _tables_ensured = True
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency yielding an async DB session."""
+    try:
+        await ensure_tables_created()
+    except Exception:
+        pass
     factory = get_session_factory()
     async with factory() as session:
         yield session

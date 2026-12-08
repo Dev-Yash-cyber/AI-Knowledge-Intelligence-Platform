@@ -10,20 +10,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers, request_id_ctx
-from app.core.logging import configure_logging
+from app.core.logging import configure_logging, get_logger
 from app.core.rate_limit import enforce_rate_limit
-from app.db import models as _models  # noqa: F401
-from app.db.base import Base
-from app.db.session import get_engine
+from app.db.session import ensure_tables_created
+
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     if settings.auto_create_tables:
-        engine = get_engine()
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        try:
+            await ensure_tables_created()
+        except Exception as exc:
+            logger.warning(
+                "Skipping startup table creation; database unavailable",
+                extra={"extra_data": {"error": type(exc).__name__}},
+            )
     yield
 
 
