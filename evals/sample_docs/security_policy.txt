@@ -1,0 +1,16 @@
+Access Control and Authentication Standards
+
+All internal services require short-lived JWT access tokens expiring in 15 minutes paired with rotating refresh tokens valid for 14 days.
+Passwords must be hashed exclusively with Argon2id; legacy bcrypt and SHA-256 hashes are prohibited.
+Production API keys must rotate every 90 days and be stored in an encrypted secrets vault.
+
+Encryption and Network Isolation
+
+Data at rest in PostgreSQL and S3 object storage must use AES-256 encryption with customer-managed KMS keys.
+Transport security requires TLS 1.3 for external traffic and mutual TLS between internal microservices.
+Laptops must enforce full disk encryption and automatic screen lock after 5 minutes of inactivity.
+
+Vulnerability Management SLA
+
+Critical CVEs with CVSS scores 9.0 or higher must be patched within 24 hours of disclosure.
+High severity vulnerabilities must be remediated within 7 days, and medium findings within 30 days.

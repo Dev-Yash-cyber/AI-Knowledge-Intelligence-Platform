@@ -1,0 +1,16 @@
+RAG Platform Architecture and Storage Specification
+
+The Knowledge Intelligence backend runs FastAPI on Python 3.12 with PostgreSQL 16 for relational state and Qdrant for vector storage.
+Ingestion workers poll the PostgreSQL ingestion_jobs table using SELECT FOR UPDATE SKIP LOCKED for safe horizontal scaling.
+Uploaded documents are validated by extension, size limit of 25 MB, and magic-byte inspection before object storage upload.
+
+Retrieval, Chunking, and Reranking Strategy
+
+Documents are split into chunks targeting 500 tokens with 80 tokens overlap along paragraph and sentence boundaries, never crossing page boundaries.
+Hybrid retrieval fuses Qdrant dense cosine vectors and BM25 sparse vectors using Reciprocal Rank Fusion over 30 candidates per query.
+The backend reranker scores the top 30 authorized chunks after PostgreSQL re-verification and retains the top 6 passages above the calibrated threshold.
+
+Disaster Recovery and Observability
+
+Automated PostgreSQL snapshots run every 6 hours with a Recovery Point Objective (RPO) of 15 minutes and Recovery Time Objective (RTO) of 30 minutes.
+Structured JSON logs redact secrets, tokens, and document text fields before shipping to centralized log aggregation.

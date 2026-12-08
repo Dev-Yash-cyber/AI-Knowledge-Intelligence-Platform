@@ -1,0 +1,16 @@
+Employee Onboarding and Leave Policy
+
+All full-time employees receive 22 days of paid annual leave per calendar year. Unused leave up to 5 days may carry over into Q1 of the following year.
+Parental leave provides 16 weeks of fully paid leave for primary and secondary caregivers within 12 months of birth or adoption.
+Remote work stipends provide $1,200 annually for ergonomic chairs, monitors, and home networking equipment.
+
+Expense Reimbursement and Travel Guidelines
+
+Travel expenses over $500 require pre-approval from a department director at least 7 days prior to booking.
+Meals during business travel are reimbursed up to $75 per day with itemized receipts submitted within 14 days.
+Corporate laptops are refreshed every 36 months and must be returned within 5 business days of offboarding.
+
+Engineering Support and Escalation Rotation
+
+On-call primary engineers respond to P1 production incidents within 15 minutes during their weekly rotation.
+Engineers receive a $600 quarterly on-call wellness allowance plus one compensatory day off after major incident responses.
